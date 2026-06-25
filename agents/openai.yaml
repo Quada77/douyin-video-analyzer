@@ -1,0 +1,7 @@
+interface:
+  display_name: "Douyin Video Analyzer"
+  short_description: "Summarize Douyin videos from real evidence."
+  default_prompt: "Use $douyin-video-analyzer to inspect this Douyin link and summarize the actual video content."
+
+policy:
+  allow_implicit_invocation: true
