@@ -1,11 +1,19 @@
 ---
 name: douyin-video-analyzer
-description: Analyze Douyin shared links and short-video pages by opening the real page, resolving short links, inspecting video elements/network requests, downloading available media, sampling frames/audio when possible, and producing evidence-grounded summaries. Use when a user sends Douyin links or copied Douyin share text and asks Codex to view, summarize, verify, or analyze video content instead of guessing from titles, tags, or comments.
+description: Analyze Douyin shared links and short-video pages by opening the real page, resolving short links, inspecting video elements/network requests, sampling frames/audio when possible, and producing evidence-grounded summaries without downloading full videos by default. Use when a user sends Douyin links or copied Douyin share text and asks Codex to view, summarize, verify, or analyze video content instead of guessing from titles, tags, or comments.
 ---
 
 # Douyin Video Analyzer
 
-Use this skill to inspect the actual content of Douyin videos. Treat titles, hashtags, comments, and related videos as metadata only; do not use them as a substitute for watching or sampling the media.
+Use this skill to inspect the actual content of Douyin videos. Treat titles, hashtags, comments, and related videos as metadata only; do not use them as a substitute for watching or sampling the media. Do not download full video files by default.
+
+## Storage Policy
+
+- Prefer browser playback, page snapshots, video-element metadata, network request metadata, and small frame screenshots.
+- Do not save `.mp4`, `.mov`, `.m4a`, or other full media files unless the user explicitly asks, or unless a specific task such as transcription cannot be done another way.
+- Before saving full media, state why it is needed and note likely size or duration when known.
+- For many links, process videos one at a time and keep artifacts small: a few frame screenshots or a contact sheet are usually enough.
+- If temporary media is created, delete it after the task unless the user asked to keep it.
 
 ## Workflow
 
@@ -27,18 +35,21 @@ Use this skill to inspect the actual content of Douyin videos. Treat titles, has
 4. Verify the actual media:
    - Inspect `document.querySelectorAll("video")` for `currentSrc`, `duration`, `videoWidth`, `videoHeight`, `currentTime`, `paused`, and `muted`.
    - Inspect browser network requests for `aweme/detail`, `douyinvod`, `video_mp4`, `.mp4`, or other media endpoints.
-   - When an mp4 can be downloaded within normal browser access, save it under the task output directory and run `scripts/mp4_probe.py <file>` to confirm video/audio tracks.
+   - Record whether a real media source exists, but do not download it by default.
+   - If the user explicitly requests a download, or a task requires temporary media, save it under a task-specific output directory and run `scripts/mp4_probe.py <file>` to confirm video/audio tracks.
 
 5. Sample the visual content:
    - Watch or scrub through the full video when practical.
    - Capture frames across the timeline, not only the opening frame. Good default samples are around 0-5%, 15%, 30%, 45%, 60%, 80%, and 95% of duration.
    - If the browser can screenshot a video element, capture element screenshots; otherwise capture viewport screenshots and note overlays.
+   - For batches, reduce samples to the minimum needed to understand each video, such as 3-5 representative frames.
    - Describe what is visible in the frames, including scene changes, on-screen text, UI context, people/objects, and whether the video appears to be a screen recording.
 
 6. Handle audio carefully:
-   - If the downloaded media has an audio track and `OPENAI_API_KEY` is available, use the `transcribe` skill or another approved transcription tool.
-   - If transcription is unavailable, state that audio was present but not transcribed; do not invent speech.
-   - If there is no audio track, say so.
+   - Prefer visible captions, subtitles, on-screen text, or platform-provided transcript data when available.
+   - If audio transcription is necessary, explain that it may require temporary audio/video extraction and ask for user confirmation before saving full media.
+   - If transcription is unavailable or not confirmed, state that audio was not transcribed; do not invent speech.
+   - If available metadata or a temporary probe shows there is no audio track, say so.
 
 7. Summarize with evidence levels:
    - Confirmed: content directly visible in video frames or heard in transcription.
@@ -55,7 +66,7 @@ $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".c
 python "$codexHome\skills\douyin-video-analyzer\scripts\resolve_douyin_link.py" "<douyin share text or URL>"
 ```
 
-Probe a downloaded mp4:
+Optionally probe a downloaded mp4 only when full media was explicitly saved:
 
 ```powershell
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME ".codex" }
